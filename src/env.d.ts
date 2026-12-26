@@ -2,6 +2,7 @@
 
 declare namespace Cloudflare {
   interface Env {
+    ASSETS: Fetcher;
     TURNSTILE_SECRET: string;
     TURNSTILE_SITEKEY: string;
     CONTACT_ALLOWED_ORIGINS: string;

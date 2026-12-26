@@ -1,3 +1,7 @@
 /*
   Link: </llms.txt>; rel="describedby"; type="text/plain"
   Link: </sitemap.xml>; rel="sitemap"
+  Link: </.well-known/api-catalog>; rel="api-catalog"; type="application/linkset+json"
+
+https://impactpockets-www-staging.biglane.workers.dev/*
+  X-Robots-Tag: noindex

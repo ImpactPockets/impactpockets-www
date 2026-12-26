@@ -1,7 +1,6 @@
 ---
 import imageDimensions from "@/data/image-dimensions.json";
-import legacyStyles from "../generated/styles.min.css?raw";
-import workerOverrides from "../generated/worker-overrides.min.css?raw";
+import stylesByArchetype from "../generated/styles-by-archetype.json";
 
 interface Props {
   source: string;
@@ -16,9 +15,12 @@ interface Props {
 }
 
 let { source, canonicalPath, description, socialImage, heroImage, pageArchetype, pageTitle, h1Context, contactForm = false } = Astro.props;
+const pageStyles = stylesByArchetype[pageArchetype as keyof typeof stylesByArchetype];
+if (!pageStyles) throw new Error(`Missing built styles for page archetype: ${pageArchetype}`);
 const canonicalUrl = new URL(canonicalPath, "https://www.impactpockets.com").toString();
 const socialImageUrl = new URL(socialImage, "https://www.impactpockets.com").toString();
 const releaseCandidate = import.meta.env.PUBLIC_RELEASE_CANDIDATE || "local-uncommitted";
+const fontPreloadMedia = ["/", "/about-impact-pockets/", "/contact-us/"].includes(canonicalPath) ? "(min-width: 769px)" : undefined;
 const heroImageType = heroImage?.endsWith(".avif") ? "image/avif" : "image/webp";
 
 const routeReplacements = new Map([
@@ -53,9 +55,11 @@ source = source
   .replaceAll('href="./css/', 'href="/css/')
   .replaceAll("href='./css/", "href='/css/")
   .replaceAll("url('./images/", "url('/images/")
-  .replaceAll("/images/About-hero.png", "/images/optimized/about-hero.webp")
-  .replaceAll("/images/our-process-background.png", "/images/optimized/process-hero.webp")
-  .replaceAll("/images/our-services/ourservices-hero-background.png", "/images/optimized/services-hero.webp")
+  .replaceAll("/images/About-hero.png", "/images/optimized/about-hero.avif")
+  .replaceAll("/images/our-process-background.png", "/images/optimized/process-hero.avif")
+  .replaceAll("/images/our-services/ourservices-hero-background.png", "/images/optimized/services-hero.avif")
+  .replaceAll("/images/team-member-first.png", "/images/optimized/lane-portrait.webp")
+  .replaceAll("/images/criss.png", "/images/optimized/chris-portrait.webp")
   .replaceAll("/images/criss1.jpg", "/images/optimized/chris-team.webp")
   .replaceAll("/images/team1.jpg", "/images/optimized/lane-team.webp")
   .replaceAll('href="./images/favicon.ico"', 'href="/favicon-mark.png"')
@@ -73,27 +77,27 @@ if (contactForm) {
   source = source
     .replace(
       '<form id="my-form" action="https://formspree.io/f/xvgakozr" method="POST" class="form-fields_main">',
-      '<form id="my-form" action="/api/contact/" method="POST" class="form-fields_main" data-contact-form>'
+      '<form id="my-form" action="/api/contact/" method="POST" class="form-fields_main" data-contact-form toolname="contact_impact_pockets" tooldescription="Prepare a message for Impact Pockets. The visitor reviews the message and completes the contact verification before sending.">'
     )
     .replace('<label>First & Last Name</label>', '<label for="contact-name">First & Last Name</label>')
     .replace(
       '<input type="text" placeholder="i.e. John Doe" required>',
-      '<input id="contact-name" type="text" name="name" placeholder="i.e. John Doe" minlength="2" maxlength="100" autocomplete="name" required>'
+      '<input id="contact-name" toolparamdescription="Your full name" type="text" name="name" placeholder="i.e. John Doe" minlength="2" maxlength="100" autocomplete="name" required>'
     )
     .replace('<label>Email</label>', '<label for="contact-email">Email</label>')
     .replace(
       '<input type="email" name="email" placeholder="john@mail.com" required>',
-      '<input id="contact-email" type="email" name="email" placeholder="john@mail.com" maxlength="254" autocomplete="email" required>'
+      '<input id="contact-email" toolparamdescription="Your reply email address" type="email" name="email" placeholder="john@mail.com" maxlength="254" autocomplete="email" required>'
     )
     .replace('<label>Subject</label>', '<label for="contact-subject">Subject</label>')
     .replace(
       '<input type="text" name="subject" placeholder="I need help">',
-      '<input id="contact-subject" type="text" name="subject" placeholder="I need help" minlength="3" maxlength="160" required>'
+      '<input id="contact-subject" toolparamdescription="The subject of your inquiry" type="text" name="subject" placeholder="I need help" minlength="3" maxlength="160" required>'
     )
     .replace('<label>Message</label>', '<label for="contact-message">Message</label>')
     .replace(
       '<textarea rows="5" type="text" name="message" placeholder="Type your message..."></textarea>',
-      '<textarea id="contact-message" rows="5" name="message" placeholder="Type your message..." minlength="20" maxlength="5000" required></textarea>'
+      '<textarea id="contact-message" toolparamdescription="The message you want the team to read" rows="5" name="message" placeholder="Type your message..." minlength="20" maxlength="5000" required></textarea>'
     )
     .replace(
       '<div class="cont_btn">',
@@ -179,7 +183,7 @@ function addIntrinsicImageMetadata(markup: string) {
     }
 
     // Team portraits appear several screens below the hero and should not compete with its preload.
-    if (/\ssrc=["']\/images\/optimized\/(?:lane|chris)-team\.webp["']/i.test(updatedTag)) {
+    if (/\ssrc=["']\/images\/optimized\/(?:lane|chris)-(?:team|portrait)\.webp["']/i.test(updatedTag)) {
       updatedTag = updatedTag.replace(/\sloading=["'][^"']*["']/i, "");
       updatedTag = updatedTag.replace(/(\s*\/?>)$/, ' loading="lazy" decoding="async"$1');
     }
@@ -191,7 +195,7 @@ function addIntrinsicImageMetadata(markup: string) {
 }
 
 // Homepage supporting icons and portraits sit below the hero. Defer their
-// requests while keeping the header and CSS hero preload eager.
+// requests while keeping the header and hero preload eager.
 if (canonicalPath === "/") {
   body = body.replace(/<img\b[^>]*>/gi, (tag, offset) => {
     const headerEnd = body.indexOf("</header>");
@@ -200,6 +204,12 @@ if (canonicalPath === "/") {
       .replace(/\s(?:loading|decoding)=["'][^"']*["']/gi, "")
       .replace(/(\s*\/?>)$/, ' loading="lazy" decoding="async"$1');
   });
+}
+
+// A decorative image can decode asynchronously without holding the text paint.
+// Keep the original crop, preload, intrinsic dimensions and high request priority.
+if (canonicalPath === "/" && heroImage) {
+  body = body.replace('<div class="hero">', `<div class="hero"><img class="hero-art" src="${heroImage}" alt="" aria-hidden="true" loading="eager" decoding="async" fetchpriority="high">`);
 }
 
 const semanticBody = addIntrinsicImageMetadata(bridgeHeadingLevels(body, hasH1 ? 0 : 1));
@@ -220,7 +230,7 @@ const visualName = visualNames.get(canonicalPath);
 
 if (visualName) {
   structuredBody = structuredBody.replace(
-    /<section\b([^>]*class=["'](?:hero-section|hero container)["'][^>]*)>/i,
+    /<section\b([^>]*class=["'](?:hero-section|hero container)(?:\s[^"']*)?["'][^>]*)>/i,
     `<section data-visual-artboard data-visual-name="${visualName}" data-min-horizontal-fill="0.25" data-min-vertical-fill="0.25" data-min-edge-inset="0"$1>`
   );
   structuredBody = structuredBody.replace(
@@ -277,12 +287,12 @@ const usesFontAwesome = /\bfa(?:s|r|b)\s+fa-[a-z0-9-]+/i.test(structuredBody);
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={socialImageUrl} />
-    <link rel="preload" href="/fonts/jost-latin-variable.woff2" as="font" type="font/woff2" crossorigin />
-    {heroImage && <link rel="preload" href={heroImage} as="image" type={heroImageType} fetchpriority="high" />}
-    {usesVariableJost && <link rel="preload" href="/fonts/jost-latin-variable-italic.woff2" as="font" type="font/woff2" crossorigin />}
+    {canonicalPath === "/our-process/" && <link rel="preload" href="/images/optimized/process-hero-mobile.avif" as="image" type="image/avif" media="(max-width: 600px)" fetchpriority="high" />}
+    <link rel="preload" href="/fonts/jost-latin-variable.woff2" as="font" type="font/woff2" media={fontPreloadMedia} crossorigin />
+    {heroImage && <link rel="preload" href={heroImage} as="image" type={heroImageType} media={canonicalPath === "/our-process/" ? "(width > 600px)" : undefined} fetchpriority="high" />}
+    {usesVariableJost && canonicalPath !== "/about-impact-pockets/" && <link rel="preload" href="/fonts/jost-latin-variable-italic.woff2" as="font" type="font/woff2" media={fontPreloadMedia} crossorigin />}
     {usesVariableJost && <style is:inline set:html={variableJostFaces} />}
-    <style is:inline set:html={legacyStyles} />
-    <style is:inline set:html={workerOverrides} />
+    <style is:inline set:html={pageStyles} />
     {usesFontAwesome && <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" /></noscript>}
     <script is:inline type="application/ld+json" set:html={JSON.stringify({
       "@context": "https://schema.org",
@@ -299,21 +309,57 @@ const usesFontAwesome = /\bfa(?:s|r|b)\s+fa-[a-z0-9-]+/i.test(structuredBody);
         addressCountry: "US"
       }
     })}></script>
+    <link rel="ai-catalog" href="/.well-known/ai-catalog.json" />
+    <script is:inline>
+      const tools = document.modelContext || navigator.modelContext;
+      if (tools && typeof tools.registerTool === "function") {
+        let registration;
+        const registerPages = () => {
+          registration = new AbortController();
+          Promise.resolve(tools.registerTool({
+            name: "list_public_pages",
+            description: "Find the public Impact Pockets services, process, team and contact pages.",
+            inputSchema: {type: "object", properties: {query: {type: "string", maxLength: 120, description: "Words in the page title."}}, additionalProperties: false},
+            async execute({query = ""} = {}) {
+              const response = await fetch("/api/pages", {headers: {Accept: "application/json"}});
+              if (!response.ok) throw new Error("Page directory unavailable");
+              const pages = await response.json();
+              const search = query.trim().toLowerCase();
+              return {content: [{type: "text", text: JSON.stringify(pages.filter(page => page.title.toLowerCase().includes(search)))}]};
+            }
+          }, {signal: registration.signal})).catch(error => console.warn("Page directory tool registration failed", error));
+        };
+        registerPages();
+        window.addEventListener("pagehide", () => registration.abort());
+        window.addEventListener("pageshow", event => { if (event.persisted) registerPages(); });
+      }
+    </script>
   </head>
   <body>
     {!hasH1 && <h1 class="conversion-heading">{title}</h1>}
     <Fragment set:html={structuredBody} />
-    {contactForm && <script is:inline>
-      if (!new Set(["127.0.0.1", "localhost"]).has(window.location.hostname)) {
-        const turnstileScript = document.createElement("script");
-        turnstileScript.src = "https://challenges.cloudflare.com/turnstile/v0/api.js";
-        turnstileScript.async = true;
-        turnstileScript.defer = true;
-        document.head.append(turnstileScript);
+    {contactForm && <script is:inline src="/js/contact-form.js" defer></script>}
+    {hasProcessStories && canonicalPath !== "/" && canonicalPath !== "/our-process/" && <script is:inline src="/js/process-stories.js" defer></script>}
+    {hasProcessStories && (canonicalPath === "/" || canonicalPath === "/our-process/") && <script is:inline>
+      const journey = document.querySelector("[data-process-journey]");
+      const processSection = journey || document.querySelector(".process-section");
+      const loadProcessStories = () => {
+        const script = document.createElement("script");
+        script.src = "/js/process-stories.js";
+        script.async = true;
+        document.body.append(script);
+      };
+      if (processSection && "IntersectionObserver" in window) {
+        const observer = new IntersectionObserver((entries) => {
+          if (!entries.some((entry) => entry.isIntersecting)) return;
+          observer.disconnect();
+          loadProcessStories();
+        }, { rootMargin: journey ? "200px 0px" : "400px 0px" });
+        observer.observe(processSection);
+      } else if (journey) {
+        loadProcessStories();
       }
     </script>}
-    {contactForm && <script is:inline src="/js/contact-form.js" defer></script>}
-    {hasProcessStories && <script is:inline src="/js/process-stories.js" defer></script>}
     <script is:inline>
       const mobileMenuButton = document.querySelector(".hamburger");
       const mobileMenu = document.querySelector(".nav-menu");

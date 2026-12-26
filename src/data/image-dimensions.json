@@ -147,6 +147,10 @@
     "width": 788,
     "height": 816
   },
+  "images/optimized/about-hero.avif": {
+    "width": 1439,
+    "height": 550
+  },
   "images/optimized/about-hero.webp": {
     "width": 1439,
     "height": 550
@@ -158,6 +162,10 @@
   "images/optimized/chris-team.webp": {
     "width": 630,
     "height": 380
+  },
+  "images/optimized/header-logo.webp": {
+    "width": 408,
+    "height": 108
   },
   "images/optimized/home-hero.avif": {
     "width": 1440,
@@ -175,7 +183,19 @@
     "width": 1200,
     "height": 800
   },
+  "images/optimized/process-hero-mobile.avif": {
+    "width": 669,
+    "height": 550
+  },
+  "images/optimized/process-hero.avif": {
+    "width": 1439,
+    "height": 550
+  },
   "images/optimized/process-hero.webp": {
+    "width": 1439,
+    "height": 550
+  },
+  "images/optimized/services-hero.avif": {
     "width": 1439,
     "height": 550
   },

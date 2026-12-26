@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
+import { isCloudflareMonitoringNotice } from "./cloudflare-monitoring";
 
 const routes = ["/", "/about-impact-pockets/", "/our-process/", "/our-services/", "/contact-us/"];
 const heroImages = new Map([
   ["/", "/images/optimized/home-hero.avif"],
-  ["/about-impact-pockets/", "/images/optimized/about-hero.webp"],
-  ["/our-process/", "/images/optimized/process-hero.webp"],
-  ["/our-services/", "/images/optimized/services-hero.webp"]
+  ["/about-impact-pockets/", "/images/optimized/about-hero.avif"],
+  ["/our-process/", "/images/optimized/process-hero.avif"],
+  ["/our-services/", "/images/optimized/services-hero.avif"]
 ]);
 
 test.beforeEach(async ({ page }) => {
@@ -18,14 +19,16 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const route of routes) {
-  test(`${route} renders meaningful static content`, async ({ page }) => {
+  test(`${route} renders meaningful static content`, async ({ page }, testInfo) => {
     const errors: string[] = [];
+    const consoleErrors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("console", (message) => {
-      if (message.type() === "error") errors.push(message.text());
+      if (message.type() === "error") consoleErrors.push(message.text());
     });
 
-    await page.goto(route, { waitUntil: "networkidle" });
+    const response = await page.goto(route, { waitUntil: "networkidle" });
+    const reportOnlyPolicy = await response?.headerValue("content-security-policy-report-only") ?? "";
     await expect(page.locator("h1")).toHaveCount(1);
     // Visual heading exclusions must never conceal a visible heading regression.
     const invalidExclusions = await page.locator("h1.conversion-heading, h2.conversion-heading, h3.conversion-heading").evaluateAll((headings) =>
@@ -42,6 +45,14 @@ for (const route of routes) {
     await expect(page.locator("body")).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(1);
+    const monitoringNotices = consoleErrors.filter((message) => isCloudflareMonitoringNotice(message, reportOnlyPolicy));
+    if (monitoringNotices.length) {
+      await testInfo.attach("cloudflare-report-only-monitoring", {
+        body: JSON.stringify({ reportOnlyPolicy, messages: monitoringNotices }, null, 2),
+        contentType: "application/json"
+      });
+    }
+    errors.push(...consoleErrors.filter((message) => !isCloudflareMonitoringNotice(message, reportOnlyPolicy)));
     expect(errors).toEqual([]);
   });
 }
@@ -106,8 +117,8 @@ test("contact form has named, labeled required fields", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Send", exact: true })).toBeVisible();
 });
 
-test("footer uses a high-density logo and omits placeholder social links", async ({ page }) => {
-  for (const route of routes) {
+for (const route of routes) {
+  test(`${route} footer uses a high-density logo and omits placeholder social links`, async ({ page }) => {
     await page.goto(route);
     const footerLogo = page.locator(".footer-brand img");
     await expect(footerLogo).toHaveAttribute("src", "/images/Logo.png");
@@ -116,11 +127,14 @@ test("footer uses a high-density logo and omits placeholder social links", async
     const logoDensity = await footerLogo.evaluate((image: HTMLImageElement) => image.naturalWidth / image.getBoundingClientRect().width);
     expect(logoDensity).toBeGreaterThanOrEqual(2);
     await expect(page.locator("footer .social-links")).toHaveCount(0);
-  }
-});
+  });
+}
 
 test("first-viewport hero requests and preloads match the measured LCP resource", async ({ page }) => {
-  for (const [route, expectedImage] of heroImages) {
+  for (const [route, desktopImage] of heroImages) {
+    const narrowProcess = route === "/our-process/" && await page.evaluate(() => matchMedia("(max-width: 600px)").matches);
+    const mobileHero = "/images/optimized/process-hero-mobile.avif";
+    const expectedImage = narrowProcess ? mobileHero : desktopImage;
     const imageRequests: string[] = [];
     page.on("request", (request) => {
       if (request.resourceType() === "image") imageRequests.push(new URL(request.url()).pathname);
@@ -142,9 +156,9 @@ test("first-viewport hero requests and preloads match the measured LCP resource"
     await page.goto(route, { waitUntil: "networkidle" });
     await page.waitForTimeout(250);
 
-    await expect(page.locator('link[rel="preload"][as="image"]')).toHaveAttribute("href", expectedImage);
+    await expect(page.locator('link[rel="preload"][as="image"][href="' + expectedImage + '"]')).toHaveCount(1);
     expect(imageRequests).toContain(expectedImage);
-    for (const alternateImage of heroImages.values()) {
+    for (const alternateImage of [...heroImages.values(), mobileHero]) {
       if (alternateImage !== expectedImage) expect(imageRequests).not.toContain(alternateImage);
     }
 
@@ -176,11 +190,82 @@ test("process quote stays inside its card at the current viewport", async ({ pag
 
 test("homepage supporting images defer work without delaying the header", async ({ page }) => {
   await page.goto("/", { waitUntil: "networkidle" });
-  const images = await page.locator("main img, footer img").evaluateAll((items) =>
+  const images = await page.locator("main img:not(.hero-art), footer img").evaluateAll((items) =>
     items.map((image) => ({ loading: image.getAttribute("loading"), decoding: image.getAttribute("decoding") }))
   );
   expect(images.length).toBeGreaterThan(0);
   expect(images.every((image) => image.loading === "lazy" && image.decoding === "async")).toBe(true);
   await expect(page.locator("header img")).not.toHaveAttribute("loading", "lazy");
+  const hero = page.locator(".hero-art");
+  await expect(hero).toHaveAttribute("loading", "eager");
+  await expect(hero).toHaveAttribute("decoding", "async");
+  await expect(hero).toHaveAttribute("fetchpriority", "high");
+  await expect(hero).toHaveAttribute("src", heroImages.get("/")!);
   await expect(page.locator('link[rel="preload"][as="image"]')).toHaveAttribute("fetchpriority", "high");
+});
+
+
+test("homepage deferred sections render completely when reached", async ({ page }) => {
+  await page.goto("/");
+  for (const selector of [".why-join-section", ".team-section", ".process-section"]) {
+    const section = page.locator(`main ${selector}`);
+    await section.scrollIntoViewIfNeeded();
+    await expect(section.locator("h2").first()).toBeVisible();
+    await expect.poll(() => section.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThan(300);
+    for (const image of await section.locator("img").all()) {
+      await image.scrollIntoViewIfNeeded();
+      await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0)).toBe(true);
+    }
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.locator(".hero-title")).toBeInViewport();
+});
+
+test("process story labels retain stable geometry during reveal", async ({ page }) => {
+  await page.goto("/our-services/");
+  const story = page.locator(".process-story--incubation");
+  const transforms = await story.locator("[data-process-step]").evaluateAll((elements) => elements.map((element) => getComputedStyle(element).transform));
+  expect(transforms.every((value) => value === "none")).toBe(true);
+  await story.scrollIntoViewIfNeeded();
+  await expect.poll(() => story.locator("[data-process-step]").evaluateAll((elements) => elements.every((element) => getComputedStyle(element).transform === "none"))).toBe(true);
+});
+
+
+test("homepage process enhancement loads near its section and preserves static labels", async ({ page }) => {
+  const processRequests: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/js/process-stories.js") processRequests.push(request.url());
+  });
+  await page.goto("/", { waitUntil: "networkidle" });
+  expect(processRequests).toHaveLength(0);
+  await expect(page.locator(".hero-title")).toBeVisible();
+  const section = page.locator(".process-section");
+  await section.scrollIntoViewIfNeeded();
+  await expect.poll(() => processRequests.length).toBe(1);
+  await expect(page.locator("html")).toHaveClass(/story-motion-ready/);
+  const labels = section.locator("[data-process-step]");
+  expect(await labels.count()).toBeGreaterThan(0);
+  for (const label of await labels.all()) await expect(label).toBeVisible();
+  await page.locator(".hero-title").scrollIntoViewIfNeeded();
+  await section.scrollIntoViewIfNeeded();
+  expect(processRequests).toHaveLength(1);
+});
+
+test("process journey loads its enhancement on approach and honors stage links", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/js/process-stories.js") requests.push(request.url());
+  });
+  await page.goto("/our-process/", { waitUntil: "networkidle" });
+  await expect(page.getByRole("heading", { name: "Our Process" })).toBeVisible();
+  expect(requests).toHaveLength(0);
+  const journey = page.getByRole("navigation", { name: "Fund formation stages" });
+  await journey.scrollIntoViewIfNeeded();
+  await expect.poll(() => requests.length).toBe(1);
+  const analysis = journey.locator('[href="#stage-analysis"]');
+  await analysis.click();
+  await expect(page).toHaveURL(/#stage-analysis$/);
+  await expect(analysis).toHaveAttribute("aria-current", "step");
+  expect(requests).toHaveLength(1);
 });

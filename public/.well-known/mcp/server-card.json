@@ -1,0 +1,40 @@
+{
+  "serverInfo": {
+    "name": "impact-pockets",
+    "version": "1.0.0"
+  },
+  "protocolVersion": "2025-11-25",
+  "capabilities": {
+    "tools": {}
+  },
+  "transport": {
+    "type": "streamable-http",
+    "endpoint": "https://www.impactpockets.com/mcp"
+  },
+  "authentication": {
+    "required": false
+  },
+  "tools": [
+    {
+      "name": "list_public_pages",
+      "description": "Find Impact Pockets pages about fund formation, services, the team and contact options.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "Words in the page title."
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    }
+  ],
+  "documentation": "https://www.impactpockets.com/agent-api.md"
+}

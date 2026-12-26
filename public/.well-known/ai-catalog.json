@@ -1,0 +1,39 @@
+{
+  "specVersion": "1.0",
+  "host": {
+    "identifier": "did:web:www.impactpockets.com",
+    "displayName": "Impact Pockets"
+  },
+  "entries": [
+    {
+      "identifier": "urn:air:www.impactpockets.com:api:pages",
+      "displayName": "Public page directory",
+      "type": "application/vnd.oai.openapi+json",
+      "url": "https://www.impactpockets.com/openapi.json",
+      "representativeQueries": [
+        "Where can I read about fund formation?",
+        "Which page describes the services?"
+      ]
+    },
+    {
+      "identifier": "urn:air:www.impactpockets.com:server:pages",
+      "displayName": "Impact Pockets MCP server",
+      "type": "application/json",
+      "url": "https://www.impactpockets.com/.well-known/mcp/server-card.json",
+      "representativeQueries": [
+        "How can my MCP client list the public pages?",
+        "Which tool finds the contact page?"
+      ]
+    },
+    {
+      "identifier": "urn:air:www.impactpockets.com:skill:find-pages",
+      "displayName": "Find an Impact Pockets page",
+      "type": "text/markdown",
+      "url": "https://www.impactpockets.com/.well-known/agent-skills/find-impact-pockets-pages/SKILL.md",
+      "representativeQueries": [
+        "How do I read the process page in Markdown?",
+        "Where can I learn about the team?"
+      ]
+    }
+  ]
+}

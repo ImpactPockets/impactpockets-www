@@ -1,0 +1,72 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Impact Pockets public pages",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://www.impactpockets.com"
+    }
+  ],
+  "paths": {
+    "/api/pages": {
+      "get": {
+        "operationId": "pages",
+        "summary": "List the public Impact Pockets pages",
+        "responses": {
+          "200": {
+            "description": "List the public Impact Pockets pages",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "title",
+                      "url"
+                    ],
+                    "properties": {
+                      "title": {
+                        "type": "string"
+                      },
+                      "url": {
+                        "type": "string",
+                        "format": "uri"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/health": {
+      "get": {
+        "operationId": "health",
+        "summary": "Check service availability",
+        "responses": {
+          "200": {
+            "description": "Check service availability",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "const": "ok"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

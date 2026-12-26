@@ -1,0 +1,25 @@
+{
+  "linkset": [
+    {
+      "anchor": "https://www.impactpockets.com/api/pages",
+      "service-desc": [
+        {
+          "href": "https://www.impactpockets.com/openapi.json",
+          "type": "application/vnd.oai.openapi+json"
+        }
+      ],
+      "service-doc": [
+        {
+          "href": "https://www.impactpockets.com/agent-api.md",
+          "type": "text/markdown"
+        }
+      ],
+      "status": [
+        {
+          "href": "https://www.impactpockets.com/api/health",
+          "type": "application/json"
+        }
+      ]
+    }
+  ]
+}

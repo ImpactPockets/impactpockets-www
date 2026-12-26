@@ -1,0 +1,9 @@
+{
+  "zoneId": "d3519f1a807b6b73b58b610a692b02bf",
+  "hostname": "www.impactpockets.com",
+  "settings": {
+    "speed_brain": "off"
+  },
+  "reason": "All application routes invoke the configured Worker. Cloudflare documents that Speed Brain cannot prefetch Worker routes. Remove its unsupported speculation request while retaining RUM, TLS and bot protections.",
+  "reference": "https://developers.cloudflare.com/speed/optimization/content/speed-brain/"
+}

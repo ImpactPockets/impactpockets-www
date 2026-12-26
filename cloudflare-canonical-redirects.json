@@ -1,0 +1,103 @@
+{
+  "name": "Impact Pockets canonical redirects",
+  "kind": "zone",
+  "phase": "http_request_dynamic_redirect",
+  "rules": [
+    {
+      "ref": "impact_canonical_home",
+      "description": "Canonical Impact Pockets home navigation in one permanent hop",
+      "expression": "(http.host eq \"impactpockets.com\" or (http.host eq \"www.impactpockets.com\" and not ssl)) and http.request.method in {\"GET\" \"HEAD\"} and http.request.uri.path in {\"/\" \"/index.html\"}",
+      "action": "redirect",
+      "action_parameters": {
+        "from_value": {
+          "status_code": 308,
+          "target_url": {
+            "value": "https://www.impactpockets.com/"
+          },
+          "preserve_query_string": true
+        }
+      },
+      "enabled": true
+    },
+    {
+      "ref": "impact_canonical_about",
+      "description": "Canonical Impact Pockets about navigation in one permanent hop",
+      "expression": "(http.host eq \"impactpockets.com\" or (http.host eq \"www.impactpockets.com\" and not ssl)) and http.request.method in {\"GET\" \"HEAD\"} and http.request.uri.path in {\"/about-impact-pocket\" \"/about-impact-pocket.html\" \"/about-impact-pockets\" \"/about-impact-pockets/\" \"/about-impact-pockets.html\"}",
+      "action": "redirect",
+      "action_parameters": {
+        "from_value": {
+          "status_code": 308,
+          "target_url": {
+            "value": "https://www.impactpockets.com/about-impact-pockets/"
+          },
+          "preserve_query_string": true
+        }
+      },
+      "enabled": true
+    },
+    {
+      "ref": "impact_canonical_process",
+      "description": "Canonical Impact Pockets process navigation in one permanent hop",
+      "expression": "(http.host eq \"impactpockets.com\" or (http.host eq \"www.impactpockets.com\" and not ssl)) and http.request.method in {\"GET\" \"HEAD\"} and http.request.uri.path in {\"/our-process\" \"/our-process/\" \"/our-process.html\"}",
+      "action": "redirect",
+      "action_parameters": {
+        "from_value": {
+          "status_code": 308,
+          "target_url": {
+            "value": "https://www.impactpockets.com/our-process/"
+          },
+          "preserve_query_string": true
+        }
+      },
+      "enabled": true
+    },
+    {
+      "ref": "impact_canonical_services",
+      "description": "Canonical Impact Pockets services navigation in one permanent hop",
+      "expression": "(http.host eq \"impactpockets.com\" or (http.host eq \"www.impactpockets.com\" and not ssl)) and http.request.method in {\"GET\" \"HEAD\"} and http.request.uri.path in {\"/our-services\" \"/our-services/\" \"/our-services.html\"}",
+      "action": "redirect",
+      "action_parameters": {
+        "from_value": {
+          "status_code": 308,
+          "target_url": {
+            "value": "https://www.impactpockets.com/our-services/"
+          },
+          "preserve_query_string": true
+        }
+      },
+      "enabled": true
+    },
+    {
+      "ref": "impact_canonical_contact",
+      "description": "Canonical Impact Pockets contact navigation in one permanent hop",
+      "expression": "(http.host eq \"impactpockets.com\" or (http.host eq \"www.impactpockets.com\" and not ssl)) and http.request.method in {\"GET\" \"HEAD\"} and http.request.uri.path in {\"/contact-us\" \"/contact-us/\" \"/contact-us.html\"}",
+      "action": "redirect",
+      "action_parameters": {
+        "from_value": {
+          "status_code": 308,
+          "target_url": {
+            "value": "https://www.impactpockets.com/contact-us/"
+          },
+          "preserve_query_string": true
+        }
+      },
+      "enabled": true
+    },
+    {
+      "ref": "impact_canonical_apex",
+      "description": "Preserve other apex navigation paths and queries on the canonical HTTPS hostname",
+      "expression": "http.host eq \"impactpockets.com\" and http.request.method in {\"GET\" \"HEAD\"}",
+      "action": "redirect",
+      "action_parameters": {
+        "from_value": {
+          "status_code": 308,
+          "target_url": {
+            "expression": "concat(\"https://www.impactpockets.com\", http.request.uri.path)"
+          },
+          "preserve_query_string": true
+        }
+      },
+      "enabled": true
+    }
+  ]
+}
