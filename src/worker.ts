@@ -21,6 +21,18 @@ export default {
       }
     }
 
-    return astroWorker.fetch(request, env, context);
+    const response = await astroWorker.fetch(request, env, context);
+    const hostname = new URL(request.url).hostname;
+    const identifiedResponse = new Response(response.body, response);
+    identifiedResponse.headers.set("X-Release-Candidate", import.meta.env.PUBLIC_RELEASE_CANDIDATE || "local-uncommitted");
+    if (hostname === "www.impactpockets.com" || hostname === "impactpockets.com") return identifiedResponse;
+    identifiedResponse.headers.set("X-Robots-Tag", "noindex, nofollow");
+    identifiedResponse.headers.set("Cache-Control", "no-store");
+    if (!identifiedResponse.headers.get("Content-Type")?.includes("text/html")) return identifiedResponse;
+    identifiedResponse.headers.delete("Content-Length");
+    return new HTMLRewriter()
+      .on('meta[name="robots"]', { element(element) { element.remove(); } })
+      .on('head', { element(element) { element.append('<meta name="robots" content="noindex, nofollow">', { html: true }); } })
+      .transform(identifiedResponse);
   }
 };

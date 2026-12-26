@@ -66,7 +66,19 @@
           ],
           "remote": true
         }
+      ],
+      "kv_namespaces": [
+        {
+          "binding": "SESSION",
+          "id": "05aa7e6970144c67859ffdfa70cdb3a8"
+        }
       ]
     }
-  }
+  },
+  "kv_namespaces": [
+    {
+      "binding": "SESSION",
+      "id": "9cc9aba2a4d14b57abe6a05c912a1866"
+    }
+  ]
 }
