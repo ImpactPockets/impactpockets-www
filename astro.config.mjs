@@ -5,7 +5,7 @@ export default defineConfig({
   site: "https://www.impactpockets.com",
   trailingSlash: "always",
   output: "static",
-  adapter: cloudflare(),
+  adapter: cloudflare({ remoteBindings: false }),
   build: {
     format: "directory"
   },
